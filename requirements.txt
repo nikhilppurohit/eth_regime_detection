@@ -1,0 +1,8 @@
+# Pinned to the versions the pipeline was verified against.
+numpy==2.4.6
+pandas==3.0.2
+scipy==1.17.1
+matplotlib==3.10.8
+
+# Optional: only needed to re-download raw OHLCV via download_data.py
+# python-binance>=1.0.19

@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Editor
+.vscode/
+.claude/
+
+# Exploratory notebooks kept locally for provenance, but excluded from the
+# published repo (111 MB of embedded plotly outputs). To publish a curated,
+# output-stripped subset later: jupyter nbconvert --clear-output legacy/<nb>.ipynb
+legacy/
+
+# Large raw OHLCV CSVs — regenerate with download_data.py.
+# Keep only the bars the strategy actually uses (4h canonical, plus 1h/1d).
+historical_data/ETHUSDT_1m_*.csv
+historical_data/ETHUSDT_5m_*.csv
+historical_data/ETHUSDT_15m_*.csv
+historical_data/ETHUSDT_30m_*.csv
+historical_data/2022-2025/
+
+# Windows download artifacts
+*:Zone.Identifier
+
+# Generated result figures (CSVs/metrics are kept for reference)
+results/*.png
