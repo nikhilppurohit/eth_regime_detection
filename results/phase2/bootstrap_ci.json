@@ -1,0 +1,19 @@
+{
+  "method": "stationary_bootstrap",
+  "block_mean_len": 10,
+  "n_boot": 2000,
+  "confidence": 0.95,
+  "n_returns": 10956,
+  "sharpe": {
+    "point": 0.8985,
+    "ci_low": 0.0823,
+    "ci_high": 1.7211,
+    "p_gt_0": 0.9835
+  },
+  "cagr_pct": {
+    "point": 9.222,
+    "ci_low": 0.3252,
+    "ci_high": 19.3227,
+    "p_gt_0": 0.9785
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "directional_skill": {
+    "log_loss_skill_vs_uniform": 0.7333199248621403,
+    "log_loss_skill_vs_marginal": 0.6647254421582299,
+    "log_loss_skill_vs_order1": -0.01081718872068227,
+    "model_accuracy": 0.9234203296703297,
+    "persistence_accuracy": 0.9235347985347986,
+    "model_balanced_accuracy": 0.9241046026671923
+  },
+  "random_null": {
+    "n_resamples": 400,
+    "random_return_mean_pct": -16.56,
+    "random_return_p05_pct": -70.4,
+    "random_return_p95_pct": 37.81,
+    "model_return_pct": 55.47,
+    "model_return_percentile": 98.8,
+    "random_sharpe_mean": -0.124,
+    "model_sharpe_percentile": 98.8
+  },
+  "bootstrap": {
+    "method": "stationary_bootstrap",
+    "block_mean_len": 10,
+    "n_boot": 2000,
+    "confidence": 0.95,
+    "n_returns": 10956,
+    "sharpe": {
+      "point": 0.8985,
+      "ci_low": 0.0823,
+      "ci_high": 1.7211,
+      "p_gt_0": 0.9835
+    },
+    "cagr_pct": {
+      "point": 9.222,
+      "ci_low": 0.3252,
+      "ci_high": 19.3227,
+      "p_gt_0": 0.9785
+    }
+  }
+}

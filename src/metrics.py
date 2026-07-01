@@ -133,6 +133,35 @@ def compute_metrics(equity_arr, trades_df, df_index, dir_state_int,
     return metrics, pnl_regime, pnl_vol, mr
 
 
+def basic_perf(equity_arr, trades_df, df_index, cfg):
+    """Lightweight performance summary for baseline strategies (Phase 2).
+
+    Unlike `compute_metrics`, this needs no model forecasts — it derives everything
+    from the equity curve and trade log, so it can score the persistence-momentum,
+    MA-crossover and random baselines that share `run_backtest` but have no Markov
+    probabilities. Returns total return / CAGR / Sharpe / Sortino / MaxDD / trades.
+    """
+    eq = pd.Series(equity_arr, index=df_index).dropna()
+    init_cap = cfg['init_capital']
+    final_eq = float(eq.iloc[-1])
+    n_years = len(eq) / cfg['bars_per_year']
+    hr = eq.pct_change().dropna()
+    sharpe = float(hr.mean()/hr.std()*np.sqrt(cfg['bars_per_year'])) if hr.std() > 0 else 0.0
+    dhr = hr[hr < 0]; dsig = float(dhr.std()) if len(dhr) > 1 else 1e-9
+    sortino = float(hr.mean()/dsig*np.sqrt(cfg['bars_per_year']))
+    peak = eq.cummax(); max_dd = float(((eq-peak)/peak).min()*100)
+    n_trades = 0 if trades_df is None else len(trades_df)
+    return {
+        'total_return_pct': _r((final_eq/init_cap - 1)*100, 2),
+        'cagr_pct': _r(((final_eq/init_cap)**(1/max(n_years, 1e-9)) - 1)*100, 2),
+        'sharpe': _r(sharpe),
+        'sortino': _r(sortino),
+        'max_drawdown_pct': _r(max_dd, 2),
+        'final_equity': _r(final_eq, 2),
+        'total_trades': n_trades,
+    }
+
+
 def buy_hold_benchmark(close, oos_mask, df_index, cfg):
     """Buy-and-hold ETH from the first OOS bar (no lookahead). Returns a dict."""
     N = len(close)

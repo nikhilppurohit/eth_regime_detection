@@ -25,5 +25,8 @@ historical_data/2022-2025/
 # Windows download artifacts
 *:Zone.Identifier
 
-# Generated result figures (CSVs/metrics are kept for reference)
+# Generated result figures: ignore stray top-level PNGs but keep the curated
+# figures embedded in the README / paper (and everything under results/phase2/).
 results/*.png
+!results/equity_regime.png
+!results/oos_predictions.png

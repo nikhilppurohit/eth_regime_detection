@@ -28,6 +28,16 @@ class WalkForwardResult:
     oos_vol_pred: np.ndarray       # predicted raw vol (state mean) for MAE metric
     fold_df: pd.DataFrame
     n_folds: int
+    # ── Phase 2 (additive): baseline directional forecasts on the SAME bars ──
+    # Emitted from the same per-fold fitted Markov chain so coverage is identical
+    # to the deployed order-3 forecasts above. These do NOT affect any Phase 1
+    # output; they exist only for the honest-skill comparison in src/skill.py.
+    oos_p1_bull: np.ndarray = None    # order-1 (persistence-aware) forecast
+    oos_p1_bear: np.ndarray = None
+    oos_p1_noise: np.ndarray = None
+    oos_p0_bull: np.ndarray = None    # order-0 marginal (training base rates)
+    oos_p0_bear: np.ndarray = None
+    oos_p0_noise: np.ndarray = None
 
 
 def run_walkforward(features, df_index, cfg, verbose=True):
@@ -53,6 +63,14 @@ def run_walkforward(features, df_index, cfg, verbose=True):
     oos_p_noise = np.full(N, np.nan, dtype=np.float64)
     oos_markov_order = np.full(N, -1, dtype=np.int8)
     oos_vol_pred = np.full(N, np.nan, dtype=np.float64)
+
+    # Phase 2 baseline forecasts (order-1 and order-0 marginal), same coverage.
+    oos_p1_bull = np.full(N, np.nan, dtype=np.float64)
+    oos_p1_bear = np.full(N, np.nan, dtype=np.float64)
+    oos_p1_noise = np.full(N, np.nan, dtype=np.float64)
+    oos_p0_bull = np.full(N, np.nan, dtype=np.float64)
+    oos_p0_bear = np.full(N, np.nan, dtype=np.float64)
+    oos_p0_noise = np.full(N, np.nan, dtype=np.float64)
 
     fold_records = []
     ts = first_valid
@@ -102,6 +120,8 @@ def run_walkforward(features, df_index, cfg, verbose=True):
                                      min_count=cfg['markov_min_count'])
         mkv.fit(seq_train)
 
+        marginal = mkv.marginal_          # order-0 base rates for this fold
+        prob1 = mkv._prob_.get(1, {})     # order-1 transition table (already fit)
         for t in range(te, xe):
             history = dir_state_int[t - ORDER + 1: t + 1]
             proba, ord_used = mkv.predict_proba_order_used(tuple(history))
@@ -109,6 +129,18 @@ def run_walkforward(features, df_index, cfg, verbose=True):
             oos_p_bear[t] = proba[1]
             oos_p_noise[t] = proba[2]
             oos_markov_order[t] = ord_used
+
+            # Baselines from the same fitted chain (Phase 2, additive):
+            #   order-0 = unconditional marginal; order-1 = conditioned on the
+            #   single current state (backing off to marginal when unseen/warmup).
+            oos_p0_bull[t] = marginal[0]
+            oos_p0_bear[t] = marginal[1]
+            oos_p0_noise[t] = marginal[2]
+            cur = int(dir_state_int[t])
+            p1 = prob1.get((cur,), marginal) if cur >= 0 else marginal
+            oos_p1_bull[t] = p1[0]
+            oos_p1_bear[t] = p1[1]
+            oos_p1_noise[t] = p1[2]
 
         # ── Diagnostics ───────────────────────────────────────────────────
         ae = np.abs(oos_vol_pred[te:xe] - vol_vals[te:xe])
@@ -152,4 +184,6 @@ def run_walkforward(features, df_index, cfg, verbose=True):
         oos_vol_rank=oos_vol_rank, oos_p_bull=oos_p_bull, oos_p_bear=oos_p_bear,
         oos_p_noise=oos_p_noise, oos_markov_order=oos_markov_order,
         oos_vol_pred=oos_vol_pred, fold_df=fold_df, n_folds=fold_ok,
+        oos_p1_bull=oos_p1_bull, oos_p1_bear=oos_p1_bear, oos_p1_noise=oos_p1_noise,
+        oos_p0_bull=oos_p0_bull, oos_p0_bear=oos_p0_bear, oos_p0_noise=oos_p0_noise,
     )

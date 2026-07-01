@@ -67,6 +67,81 @@ def plot_equity_and_regime(df, equity_arr, trades_df, bnh_eq, dir_states,
     plt.close(fig)
 
 
+# ── Phase 2 evaluation figures ───────────────────────────────────────────────
+def plot_skill_comparison(skill_df, out_path):
+    """Grouped bars of log-loss and Brier by predictor (lower = better).
+
+    `skill_df` is indexed by predictor name with 'log_loss' and 'brier' columns
+    (NaN log-loss, e.g. the hard-persistence one-hot, is skipped for that panel).
+    """
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
+    for ax, col, title in [(axes[0], 'log_loss', 'Log-loss (cross-entropy)'),
+                           (axes[1], 'brier', 'Brier score')]:
+        sub = skill_df[col].dropna()
+        if col == 'log_loss':
+            # A hard one-hot ("persistence") is not a probabilistic forecast; its
+            # log-loss is off-scale and would compress the informative bars.
+            sub = sub[~sub.index.str.contains('persistence')]
+        colors = ['#1f6feb' if n == 'order3 (model)' else '#8b949e' for n in sub.index]
+        ax.bar(range(len(sub)), sub.values, color=colors)
+        ax.set_xticks(range(len(sub)))
+        ax.set_xticklabels(sub.index, rotation=30, ha='right', fontsize=8)
+        ax.set_title(title); ax.set_ylabel(col)
+        ax.grid(axis='y', alpha=0.3)
+        for i, v in enumerate(sub.values):
+            ax.text(i, v, f'{v:.3f}', ha='center', va='bottom', fontsize=7)
+    fig.suptitle('Directional forecast skill vs baselines (lower is better)')
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+def plot_baseline_equity(df, equity_curves, random_band, cfg, out_path):
+    """Equity curves for strategy vs trading baselines, with the random-null band.
+
+    `equity_curves` maps label -> (equity Series). `random_band` is
+    (median_series, lo_series, hi_series) or None.
+    """
+    idx = df.index
+    fig, ax = plt.subplots(figsize=(13, 6))
+    if random_band is not None:
+        med, lo, hi = random_band
+        ax.fill_between(idx, lo.values, hi.values, color='#8b949e', alpha=0.25,
+                        label='Random null (5-95%)')
+        ax.plot(idx, med.values, color='#8b949e', lw=0.8, ls=':', label='Random median')
+    styles = {'Strategy (HMM+Markov)': ('#1f6feb', '-', 1.6),
+              'Persistence-momentum': ('#a371f7', '-', 1.1),
+              'MA crossover': ('#bf8700', '-', 1.1),
+              'Buy & Hold ETH': ('#c93c3c', '--', 1.0)}
+    for label, eq in equity_curves.items():
+        col, ls, lw = styles.get(label, ('#333', '-', 1.0))
+        e = eq.dropna()
+        ax.plot(e.index, e.values, color=col, ls=ls, lw=lw, label=label)
+    ax.axhline(cfg['init_capital'], color='#999', lw=0.7, ls=':')
+    ax.set_ylabel('Equity ($)'); ax.set_xlabel('Date')
+    ax.set_title('Strategy vs baselines (same folds, costs and execution)')
+    ax.legend(loc='upper left', fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+def plot_sharpe_bootstrap(sharpe_dist, point, ci_low, ci_high, out_path):
+    """Histogram of bootstrap Sharpe estimates with point estimate and CI band."""
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.hist(sharpe_dist, bins=60, color='#1f6feb', alpha=0.7)
+    ax.axvspan(ci_low, ci_high, color='#1f6feb', alpha=0.12, label='95% CI')
+    ax.axvline(point, color='#0b3d91', lw=1.6, label=f'Point = {point:.2f}')
+    ax.axvline(0, color='#c93c3c', lw=1.0, ls='--', label='Sharpe = 0')
+    ax.set_xlabel('Annualized Sharpe (bootstrap resamples)')
+    ax.set_ylabel('Frequency')
+    ax.set_title(f'Stationary-bootstrap Sharpe: 95% CI [{ci_low:.2f}, {ci_high:.2f}]')
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
 def plot_oos_predictions(df, oos_p_bull, oos_p_bear, oos_vol_rank,
                          oos_markov_order, cfg, out_path):
     """Markov P(bull)/P(bear) with thresholds, vol rank, backoff order."""

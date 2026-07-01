@@ -1,0 +1,5 @@
+,total_return_pct,cagr_pct,sharpe,sortino,max_drawdown_pct,total_trades
+Strategy (HMM+Markov),55.47,9.22,0.899,0.877,-9.75,480.0
+Persistence-momentum,68.86,11.04,0.931,0.911,-11.82,481.0
+MA crossover (10/50),38.26,6.69,0.514,0.521,-22.73,342.0
+Buy & Hold ETH,-25.61,-7.11,0.233,0.3,-79.37,1.0
