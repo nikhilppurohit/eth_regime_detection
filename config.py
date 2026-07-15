@@ -6,8 +6,9 @@ later phases under nested walk-forward (see plans/start-phase-1...md, "Out of sc
 """
 
 CFG = {
-    # Data
-    'data_path':         'historical_data/ETHUSDT_4h_2020-12-12_to_2025-12-12.csv',
+    # Data — full Binance history (2017-08-17 → 2025-12-12). The original 5-year
+    # study used 'ETHUSDT_4h_2020-12-12_to_2025-12-12.csv'; point back to reproduce it.
+    'data_path':         'historical_data/ETHUSDT_4h_2017-08-17_to_2025-12-12.csv',
     'bars_per_year':     2190,            # 4h bars: 8760 / 4 = 2190
     # Volatility HMM
     'vol_window':        168,             # 7 days of 1h bars

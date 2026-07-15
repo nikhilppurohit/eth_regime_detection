@@ -1,0 +1,18 @@
+{
+  "n_strategies": 169,
+  "n_bars": 18217,
+  "block_mean_len": 10,
+  "n_boot": 2000,
+  "best_col": 156,
+  "best_mean_ret": 3.45e-05,
+  "best_sharpe_per_bar": 0.016662,
+  "reality_check_stat": 0.004656,
+  "reality_check_pvalue": 0.0105,
+  "spa_stat": 2.407163,
+  "spa_pvalue": 0.0095,
+  "n_kept_spa": 169,
+  "best_config": [
+    0.8,
+    0.5
+  ]
+}

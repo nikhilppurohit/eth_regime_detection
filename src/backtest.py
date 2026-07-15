@@ -23,20 +23,20 @@ def _unreal(pos, ep, px, sz):
     return 0.0
 
 
-def _pnl(pos, ep, xp, sz):
+def _pnl(pos, ep, xp, sz, cost=TOTAL_COST):
     sign = 1 if pos == 'long' else -1
-    return sign*(xp-ep)*sz - sz*(ep+xp)*TOTAL_COST
+    return sign*(xp-ep)*sz - sz*(ep+xp)*cost
 
 
-def _entry_cash(pos, op, sz):
-    if pos == 'long':  return -op*sz*(1+TOTAL_COST)
-    if pos == 'short': return  op*sz*(1-TOTAL_COST)
+def _entry_cash(pos, op, sz, cost=TOTAL_COST):
+    if pos == 'long':  return -op*sz*(1+cost)
+    if pos == 'short': return  op*sz*(1-cost)
     return 0.0
 
 
-def _exit_cash(pos, xp, sz):
-    if pos == 'long':  return  xp*sz*(1-TOTAL_COST)
-    if pos == 'short': return -xp*sz*(1+TOTAL_COST)
+def _exit_cash(pos, xp, sz, cost=TOTAL_COST):
+    if pos == 'long':  return  xp*sz*(1-cost)
+    if pos == 'short': return -xp*sz*(1+cost)
     return 0.0
 
 
@@ -48,6 +48,10 @@ def run_backtest(open_, high, low, close, atr_arr, dir_states,
     LOOKBACK = cfg['sr_lookback']
     TRAIL_BUF = cfg['sr_buffer_atr']
     ALLOW_REV = cfg['allow_reverse']
+    # Transaction cost per side. Defaults to the config-level TOTAL_COST so
+    # existing callers are behavior-identical; the Phase 3 cost sweep overrides
+    # it via cfg['total_cost'] to trace performance vs. friction.
+    cost = cfg.get('total_cost', TOTAL_COST)
 
     cash = cfg['init_capital']
     position = None; size_eth = 0.0; entry_price = 0.0; stop_price = 0.0; entry_bar = 0
@@ -67,8 +71,8 @@ def run_backtest(open_, high, low, close, atr_arr, dir_states,
 
         # A. Exit
         if pending_exit and position is not None:
-            pnl = _pnl(position, entry_price, o, size_eth)
-            cash += _exit_cash(position, o, size_eth)
+            pnl = _pnl(position, entry_price, o, size_eth, cost)
+            cash += _exit_cash(position, o, size_eth, cost)
             trades.append({'entry_bar': entry_bar, 'exit_bar': t, 'side': position,
                 'size_eth': size_eth, 'entry_price': entry_price, 'exit_price': o,
                 'pnl': pnl, 'bars_held': t-entry_bar, 'exit_reason': 'signal',
@@ -82,7 +86,7 @@ def run_backtest(open_, high, low, close, atr_arr, dir_states,
             entry_price = o; entry_bar = t; mult = pending_entry_stop_mult
             # Use atr[t-1]: bar t not yet closed at open[t] -> atr[t] would be lookahead
             ae = atr_arr[t-1] if not np.isnan(atr_arr[t-1]) else atr
-            cash += _entry_cash(position, o, size_eth)
+            cash += _entry_cash(position, o, size_eth, cost)
             stop_price = entry_price - mult*ae if position == 'long' else entry_price + mult*ae
             entry_dir_regime = dir_states[t-1]
             entry_vol_rank = int(oos_vol_rank[t-1])
@@ -96,8 +100,8 @@ def run_backtest(open_, high, low, close, atr_arr, dir_states,
             elif position == 'short' and h >= stop_price: xp = max(stop_price, o); hit = True
             else: hit = False
             if hit:
-                pnl = _pnl(position, entry_price, xp, size_eth)
-                cash += _exit_cash(position, xp, size_eth)
+                pnl = _pnl(position, entry_price, xp, size_eth, cost)
+                cash += _exit_cash(position, xp, size_eth, cost)
                 trades.append({'entry_bar': entry_bar, 'exit_bar': t, 'side': position,
                     'size_eth': size_eth, 'entry_price': entry_price, 'exit_price': xp,
                     'pnl': pnl, 'bars_held': t-entry_bar, 'exit_reason': 'stop',
@@ -136,8 +140,8 @@ def run_backtest(open_, high, low, close, atr_arr, dir_states,
     # Close any open position at last bar
     if position is not None:
         xp = close[-1]
-        pnl = _pnl(position, entry_price, xp, size_eth)
-        cash += _exit_cash(position, xp, size_eth)
+        pnl = _pnl(position, entry_price, xp, size_eth, cost)
+        cash += _exit_cash(position, xp, size_eth, cost)
         trades.append({'entry_bar': entry_bar, 'exit_bar': N-1, 'side': position,
             'size_eth': size_eth, 'entry_price': entry_price, 'exit_price': xp,
             'pnl': pnl, 'bars_held': N-1-entry_bar, 'exit_reason': 'eod',

@@ -1,103 +1,196 @@
-# Regime Detection for Crypto: HMM Volatility + Higher-Order Markov Direction
+# Predictable Volatility, Unpredictable Direction — a regime analysis of ETH/USDT
 
-A walk-forward trading study on **ETH/USDT (4-hour bars, 2020-12 → 2025-12)** that
-stacks two regime models and tests whether regime information is tradeable out-of-sample.
+A causal, walk-forward **data-analysis study** of ETH/USDT (4-hour bars, **2017-08-17 →
+2025-12-12**, ~18.2k bars) that fits two from-scratch regime models and asks a blunt
+question: *which crypto regimes are actually predictable out-of-sample, and which only look
+that way because of autocorrelation?*
 
-> **Research question.** Can a volatility regime (Hidden Markov Model) combined with a
-> directional regime (higher-order Markov chain) produce out-of-sample trading signals
-> that beat buy-and-hold on a risk-adjusted basis — under strictly causal, cost-aware,
-> walk-forward evaluation?
+> **Central finding.** **Volatility is predictable and actionable; direction is not.** A
+> hidden Markov model separates future realized volatility into cleanly ordered, highly
+> persistent regimes — useful for risk management. A higher-order Markov chain on directional
+> labels has **no skill** over a first-order one, and its headline "0.92 accuracy" is a
+> persistence illusion. A rule-based strategy that stacks the two *appears* to beat the market
+> on the 2020–2025 window, but on the full 2017–2025 history **buy-and-hold wins** — the
+> apparent edge was sample-period selection, and all that survives is drawdown control. The
+> project is a template for telling genuine predictability apart from measurement artifacts.
+
+## Results at a glance
+
+| Question | Answer (out-of-sample, 2017–2025) |
+|---|---|
+| Is **volatility** predictable? | **Yes** — regimes are 98.6% sticky and separate forward vol cleanly (High/Low ratio 1.63) |
+| Is **direction** predictable? | **No** — order-3 Markov ties order-1 (skill −0.8%); "0.92 accuracy" = a persistence illusion |
+| Does the **strategy** beat the market? | **No** — buy-and-hold wins (+1037% vs +76%, Sharpe 0.82 vs 0.75); the only edge is drawdown (−19% vs −81%) |
+| Does its Sharpe survive **multiple testing**? | **Yes vs. luck** — Deflated Sharpe 0.975, nested-WF cost −0.007, Reality Check p=0.011 — but that ≠ beating the market |
+
+**For reviewers:** read the four findings below; skim
+[`report/report.tex`](report/report.tex) (or the compiled PDF) for the mathematics; run
+`python main.py` to reproduce every table and figure end-to-end. A full timeline, all
+derivations, and design decisions are in [`PROJECT_JOURNAL.md`](PROJECT_JOURNAL.md).
+Licensed MIT.
+
+## How to run
+
+```bash
+pip install -r requirements.txt
+
+python main.py              # everything, in order (~25 min) -> results/** + report/figures/
+```
+
+`main.py` runs the four stages below; each is also a standalone script (faster if you only
+want one). Each re-runs the shared walk-forward internally, so they are independent.
+
+| Command | Writes | Reproduces |
+|---|---|---|
+| `python run_strategy.py`      | `results/`               | the strategy backtest + equity figure |
+| `python run_vol_analysis.py`  | `results/vol_forecast/`  | **Finding 1** — volatility is predictable |
+| `python run_evaluation.py`    | `results/phase2/`        | **Finding 2 & 3** — direction isn't; baselines |
+| `python run_robustness.py`    | `results/phase3/`        | **Finding 4** — multiple-testing rigor |
+
+Optional: `python download_data.py` re-fetches the ETH history (dependency-free; the CSV is
+committed, so this is optional). The report builds from `report/` — see
+[`report/README.md`](report/README.md) (upload to Overleaf, or `pdflatex report/report.tex`).
 
 ## Method in one paragraph
 
-A from-scratch **3-state Gaussian HMM** (EM / Baum-Welch) is fit on Garman-Klass
-volatility to label each bar Low / Medium / High vol. Independently, a **3rd-order
-Markov chain with backoff smoothing** is fit on discrete Bull/Bear/Noise labels derived
-from ADX + Choppiness with hysteresis, yielding P(bull) / P(bear) for the next bar. Both
-models are **re-fit every fold** in a walk-forward loop (2000-bar train, 168-bar test).
-Signals trade only in Low/Med vol, long if P(bull) > 0.65 and short if P(bear) > 0.60,
-sized by conviction × a volatility multiplier, with an ATR / support-resistance trailing
-stop. Every signal is formed at `close[t]` and executed at `open[t+1]`; transaction costs
-of 0.008% per side are charged. The full derivation is in
-[`regime_switching_math.md`](regime_switching_math.md).
+A from-scratch **3-state Gaussian HMM** (EM / Baum-Welch) is fit on Garman-Klass volatility to
+label each bar Low / Med / High vol. Independently, a **3rd-order Markov chain with backoff
+smoothing** is fit on discrete Bull/Bear/Noise labels from ADX + Choppiness with hysteresis,
+giving P(bull)/P(bear). Both models are **re-fit every fold** in a walk-forward loop (2000-bar
+train, 168-bar test; **95 folds, 15,960 out-of-sample bars**). The strategy trades only Low/Med
+vol, long if P(bull) > 0.65 / short if P(bear) > 0.60, sized by conviction × a vol multiplier,
+with an ATR / support-resistance trailing stop; signals form at `close[t]`, execute at
+`open[t+1]`, 0.8 bp/side cost. Full derivation: [`regime_switching_math.md`](regime_switching_math.md)
+and [`report/report.tex`](report/report.tex).
 
-## Results (out-of-sample, 52 walk-forward folds)
+## Finding 1 — Volatility *is* predictable, and the regimes are actionable
 
-| Metric | Strategy | Buy & Hold ETH |
-|---|---:|---:|
-| Total return | **+55.5%** | −25.6% |
-| CAGR | **+9.2%** | −7.1% |
-| Sharpe (ann.) | **0.90** | 0.23 |
-| Sortino (ann.) | 0.88 | 0.30 |
-| Max drawdown | **−9.8%** | −79.4% |
-| Trades | 480 | 1 |
-| Profit factor | 1.43 | — |
+Realized volatility is strongly autocorrelated, so it is easy to forecast — a naive
+random-walk ("persistence") forecast has tiny error. The HMM does **not** try to beat that as a
+point forecaster (it quantizes volatility into 3 levels, so its point error is deliberately
+larger — reported honestly below). Its job is to turn that predictable volatility into a few
+**discrete, persistent, well-separated regimes** you can act on.
 
-![Equity curve](results/equity_regime.png)
+**Point-forecast error** (out-of-sample, realized Garman-Klass vol; lower is better):
 
-## Honest evaluation (the part most backtests skip)
+| Vol forecaster | MAE | RMSE | QLIKE |
+|---|---:|---:|---:|
+| Persistence (random walk) | **0.000055** | **0.000094** | **0.00007** |
+| EWMA (λ=0.94) | 0.000549 | 0.000812 | 0.00453 |
+| Rolling mean (30) | 0.000549 | 0.000828 | 0.00479 |
+| HMM regime mean | 0.001964 | 0.003001 | 0.06300 |
+| Unconditional mean | 0.005400 | 0.006542 | 0.28242 |
 
-A headline return means little without asking *where the edge comes from* and *whether it
-survives scrutiny*. `run_evaluation.py` runs three checks; all numbers below are
-out-of-sample and reproducible (`results/phase2/`).
+The lesson is honest: *volatility is so persistent that a trivial forecast already nails it*
+— that itself is the evidence it's predictable. The HMM's value is categorical, not
+point-wise:
 
-**1. The directional model has no real forecasting skill — and the 0.92 "accuracy" was an
-illusion.** Scored with proper probabilistic metrics against baselines:
+**Regime separation** — forward realized vol, grouped by the HMM's predicted regime:
+
+| Predicted regime | n | mean fwd vol | median | 90th pct |
+|---|---:|---:|---:|---:|
+| Low | 5,970 | 0.0116 | 0.0114 | 0.0162 |
+| Med | 5,849 | 0.0159 | 0.0161 | 0.0209 |
+| High | 4,141 | 0.0190 | 0.0170 | 0.0310 |
+
+Monotone and clean: **High/Low ratio 1.63**, rank correlation with forward vol **0.52**, and
+the regimes are **98.6% sticky** (P(regimeₜ = regimeₜ₋₁), vs 0.33 by chance). Knowing today's
+regime tells you a lot about tomorrow's risk — which is exactly what the strategy exploits.
+
+![Regime separation](results/vol_forecast/regime_separation.png)
+![Volatility forecast skill](results/vol_forecast/vol_forecast_skill.png)
+
+## Finding 2 — Direction is *not* predictable (and 0.92 accuracy is an illusion)
+
+The directional Markov model scored with proper probabilistic metrics against baselines:
 
 | Predictor | Log-loss ↓ | Brier ↓ | Accuracy | Balanced acc. |
 |---|---:|---:|---:|---:|
-| Uniform (1/3 each) | 1.099 | 0.667 | 0.42 | 0.33 |
-| Marginal (base rates) | 0.874 | 0.553 | 0.50 | 0.32 |
-| **Order-1 Markov** | **0.290** | **0.142** | 0.924 | 0.925 |
-| **Order-3 Markov (deployed)** | 0.293 | 0.144 | 0.923 | 0.924 |
-| Persistence "next = current" | *n/a* | 0.153 | 0.924 | 0.925 |
+| Uniform (1/3 each) | 1.099 | 0.667 | 0.45 | 0.33 |
+| Marginal (base rates) | 0.857 | 0.546 | 0.49 | 0.34 |
+| **Order-1 Markov** | **0.292** | **0.144** | 0.923 | 0.921 |
+| Order-3 Markov (deployed) | 0.295 | 0.146 | 0.922 | 0.919 |
+| Persistence "next = current" | *n/a* | 0.155 | 0.923 | 0.921 |
 
-The deployed 3rd-order chain does **not** beat a 1st-order chain (log-loss skill vs
-order-1: **−1.1%**). Conditioning on the *current* regime captures essentially all the
-predictability; the extra history is unjustified. And the celebrated `accuracy ≈ 0.92` is
-matched *exactly* by the trivial "next = current" rule — because the hysteresis labels are
-extremely sticky, raw accuracy measures autocorrelation, not skill.
+The deployed 3rd-order chain does **not** beat a 1st-order chain (log-loss skill vs order-1:
+**−0.8%**) — the extra history adds nothing. And the celebrated `accuracy ≈ 0.92` is matched
+*exactly* by the trivial "next = current" rule, on both raw **and** balanced accuracy — because
+the hysteresis labels are extremely sticky. The number measures autocorrelation, not skill.
 
 ![Skill comparison](results/phase2/skill_comparison.png)
 
-**2. In trading terms, the Markov model is not the source of the edge.** Every strategy
-below runs through the *same* walk-forward, costs and executor:
+## Finding 3 — The strategy, and how the numbers lie
 
-| Strategy | Return | Sharpe | Max DD | Trades |
-|---|---:|---:|---:|---:|
-| Full model (HMM vol + Markov dir.) | +55.5% | 0.90 | −9.8% | 480 |
-| **Persistence-momentum** (trade current regime) | **+68.9%** | **0.93** | −11.8% | 481 |
-| MA crossover (10/50) | +38.3% | 0.51 | −22.7% | 342 |
-| Buy & Hold ETH | −25.6% | 0.23 | −79.4% | 1 |
+Here is the cautionary case study. On the original 5-year window (2020–2025) the strategy
+looked like a clear winner (+55% vs buy-and-hold −26%). Extend the test to the **full 8-year
+history** and the picture inverts:
 
-A trivial "trade the current regime" rule matches or beats the full model. But the strategy
-*does* clearly beat generic alternatives and randomness: its return sits at the **99th
-percentile** of 400 trade-frequency-matched random-timing nulls (random mean −16.6%). The
-genuine value-add is therefore the **volatility-regime risk management** — skipping the
-high-vol state, vol-scaled sizing, and the ATR / support-resistance trailing stop (note the
-−9.8% max drawdown vs −79% buy-and-hold) — *not* the directional forecast.
+| Strategy | Return | CAGR | Sharpe | Max DD | Trades |
+|---|---:|---:|---:|---:|---:|
+| Full model (HMM vol + Markov dir.) | +76.3% | 7.1% | 0.75 | **−19.5%** | 959 |
+| Persistence-momentum (trade current regime) | +96.8% | 8.5% | 0.80 | −21.8% | 959 |
+| MA crossover (10/50) | +33.2% | 3.5% | 0.30 | −47.0% | 656 |
+| **Buy & Hold ETH** | **+1037.3%** | **39.3%** | **0.82** | −81.1% | 1 |
+
+Three ways the numbers lie, all reported transparently:
+
+1. **Sample-period selection.** Buy-and-hold now beats the strategy on **return and Sharpe** —
+   the earlier "outperformance" was an artifact of a window that happened to start near a top
+   with a negative buy-and-hold. The *only* robust advantage the strategy retains is drawdown
+   (−19% vs −81%).
+2. **The direction model isn't the edge.** A trivial "trade the current regime"
+   (persistence-momentum) matches or beats the full model. What the strategy *does* beat is
+   randomness — its return sits at the **100th percentile** of 400 trade-frequency-matched
+   random-timing nulls (random mean −19%) — so it isn't noise; it just isn't *direction*.
+3. **The genuine value-add is volatility-regime risk management** (Finding 1): skipping
+   High-vol, vol-scaled sizing, and the trailing stop — which is what cuts the drawdown to a
+   quarter of buy-and-hold's.
 
 ![Baselines](results/phase2/baseline_equity.png)
 
-**3. The Sharpe is positive but uncertain.** A stationary block bootstrap (2000 resamples,
-preserving autocorrelation) gives Sharpe **0.90, 95% CI [0.08, 1.72]**, with
-P(Sharpe > 0) = 0.98. The edge is directionally real on this sample but wide — a single
-asset over a single regime cannot pin it down.
+Its Sharpe is positive but wide: stationary block bootstrap gives **0.75, 95% CI [0.11, 1.36]**,
+P(Sharpe > 0) = 0.99.
 
 ![Sharpe bootstrap](results/phase2/sharpe_bootstrap.png)
 
-> **Takeaway.** The interesting finding is a *negative* one, reported transparently: a
-> higher-order Markov direction model adds nothing over first-order persistence, and the
-> tradeable edge lives in disciplined volatility-regime risk control, not in predicting
-> direction. Multiple-testing correction (Deflated Sharpe), nested walk-forward for the
-> tuned thresholds, and multi-asset robustness (BTC/SOL) are the next phase.
+## Finding 4 — Does the strategy's Sharpe survive multiple testing?
+
+The thresholds (`long > 0.65`, `short > 0.60`) were tuned after seeing results, so the Sharpe
+is optimised over a search. These tests price that in (models frozen; only thresholds/costs
+vary). They ask *"is the Sharpe distinguishable from zero/luck given the search?"* — **not**
+"does it beat buy-and-hold" (Finding 3 already showed it doesn't).
+
+- **Plateau, not knife-edge.** Over the 13×13 (long, short) grid, Sharpe stays in **[0.68,
+  0.78]** (median 0.75) — flat, so little was overfit.
+- **Deflated Sharpe.** Correcting for 169 trials, their dispersion, and non-normality (skew
+  +0.6, kurtosis 37): PSR (vs 0) = **0.985**, **DSR = 0.975**.
+- **Nested walk-forward.** Re-selecting thresholds only on past data and testing on unseen
+  bars costs just **−0.007 Sharpe** (deployed 0.887 → nested 0.880 → oracle 0.929, over 12,145
+  held-out bars).
+- **Data-snooping tests.** White's Reality Check **p = 0.011**, Hansen's SPA **p = 0.009** —
+  the best-of-169 beats the do-nothing null after accounting for the search. Cost breakeven is
+  **≈23.8 bps/side** (~30× the assumed 0.8 bp).
+
+![Threshold heatmap](results/phase3/threshold_heatmap.png)
+![Deflated Sharpe](results/phase3/deflated_sharpe.png)
+![Nested walk-forward](results/phase3/nested_equity.png)
+
+> **Takeaway.** The strategy is internally sound (not overfit, Sharpe distinguishable from
+> luck) — but on the full sample it does **not** beat buy-and-hold, and its directional model
+> has no skill. The real, robust signal in this project is that **volatility regimes are
+> predictable and useful for risk control, while directional regimes are not** — and that
+> standard performance metrics, over a convenient window, can make an illusory edge look real.
 
 ## Repository layout
 
 ```
 config.py            # all hyperparameters (single source of truth)
-run_strategy.py      # end-to-end strategy driver   -> results/
-run_evaluation.py    # honest-evaluation driver      -> results/phase2/
+main.py              # run everything: strategy -> vol -> evaluation -> robustness
+run_strategy.py      # strategy backtest              -> results/
+run_vol_analysis.py  # volatility predictability       -> results/vol_forecast/
+run_evaluation.py    # directional skill + baselines   -> results/phase2/
+run_robustness.py    # selection-bias / multiple test  -> results/phase3/
+download_data.py     # dependency-free Binance OHLCV downloader
 src/
   data.py            # load OHLCV
   features.py        # Garman-Klass vol, ATR, ADX, Choppiness, hysteresis labels
@@ -107,27 +200,21 @@ src/
   signals.py         # probabilities + vol rank -> long/short/flat
   backtest.py        # bar-by-bar causal executor (costs, stops, S/R trailing)
   metrics.py         # performance metrics + buy-and-hold benchmark
-  skill.py           # proper probabilistic-forecast scoring (log-loss/Brier/…)
+  skill.py           # probabilistic-forecast scoring (log-loss/Brier/…)
+  vol_forecast.py    # volatility baselines, QLIKE, regime separation
   baselines.py       # persistence / marginal / MA / random baselines
   significance.py    # stationary block bootstrap for Sharpe / CAGR CIs
+  sensitivity.py     # threshold grid + cost sweep (reuses the single walk-forward)
+  deflated_sharpe.py # Probabilistic & Deflated Sharpe Ratio (multiple-testing)
+  nested_wf.py       # nested walk-forward: re-select thresholds out-of-sample
+  reality_check.py   # White's Reality Check + Hansen's SPA (data-snooping tests)
   plots.py           # matplotlib figures
-results/             # trades.csv, equity.csv, fold_df.csv, metrics.json, figures
-  phase2/            # skill + baseline + bootstrap tables and figures
-historical_data/     # ETH/USDT OHLCV (4h committed; finer bars via download_data.py)
+results/             # strategy + vol_forecast/ + phase2/ + phase3/ tables & figures
+report/              # concise LaTeX research note (Overleaf-ready) + figures/
+historical_data/     # ETH/USDT OHLCV (4h committed; refetch via download_data.py)
 regime_switching_math.md   # full mathematical derivation
 legacy/              # exploratory notebooks that led to the final design
 ```
-
-## Reproduce
-
-```bash
-pip install -r requirements.txt
-python run_strategy.py      # strategy -> results/        (480 trades, $15,547.36, Sharpe 0.899)
-python run_evaluation.py    # honest eval -> results/phase2/ (skill, baselines, bootstrap)
-```
-
-`run_strategy.py` reproduces the results table exactly; `run_evaluation.py` reproduces the
-Honest-evaluation section above.
 
 ## Causal / anti-lookahead guarantees
 
@@ -135,3 +222,4 @@ Honest-evaluation section above.
 - Walk-forward train/test windows never overlap; both models re-fit each fold.
 - Signal formed at `close[t]`, executed at `open[t+1]`; entry stop uses `ATR[t-1]`.
 - S/R trailing stop and all indicators use only closed past bars.
+- Every volatility baseline forecasts bar `t` from information up to `t-1` only.

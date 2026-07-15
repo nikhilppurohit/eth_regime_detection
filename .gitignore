@@ -22,6 +22,10 @@ historical_data/ETHUSDT_15m_*.csv
 historical_data/ETHUSDT_30m_*.csv
 historical_data/2022-2025/
 
+# Internal working notes — kept locally, excluded from the published repo.
+plans/
+PROJECT_JOURNAL.md
+
 # Windows download artifacts
 *:Zone.Identifier
 

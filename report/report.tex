@@ -1,0 +1,287 @@
+\documentclass[11pt]{article}
+
+% ---------------------------------------------------------------------------
+% Predictable Volatility, Unpredictable Direction
+% Overleaf-ready: upload this report/ folder (report.tex + figures/) and compile.
+% All figures live in figures/; all numbers are produced by the repository scripts.
+% ---------------------------------------------------------------------------
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\graphicspath{{figures/}}
+\captionsetup{font=small}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\title{\textbf{Predictable Volatility, Unpredictable Direction}\\[2pt]
+\large A Walk-Forward Regime Analysis of ETH/USDT (2017--2025)}
+\author{Nikhil Purohit}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We study whether market \emph{regimes} in ETH/USDT (4-hour bars, Aug 2017--Dec 2025) are
+predictable out-of-sample under a strictly causal, walk-forward protocol. Two regime models
+are built from scratch: a three-state Gaussian hidden Markov model (HMM) on Garman--Klass
+volatility, and a higher-order Markov chain with back-off on discrete directional labels.
+Our central finding is an asymmetry. \textbf{Volatility is predictable and actionable}:
+realized volatility is highly persistent (a naive random-walk forecast already has tiny error),
+and the HMM compresses it into cleanly ordered, highly persistent regimes that separate future
+realized volatility --- directly usable for risk control. \textbf{Direction is not}: a
+third-order directional chain has no skill over a first-order one, and the headline
+``$\approx\!0.92$ accuracy'' is a persistence illusion --- a trivial ``next $=$ current'' rule
+scores identically. We then take a rule-based strategy that stacks the two regimes: on a
+convenient 5-year window it appears to beat the market, but on the full sample buy-and-hold
+returns tenfold more and its only robust advantage is a four-fold smaller drawdown. Through
+matched baselines, a permutation null, a stationary bootstrap, a parameter grid, the Deflated
+Sharpe Ratio, a nested walk-forward, and White's Reality Check / Hansen's SPA, we show its edge
+is \emph{volatility-regime risk management}, not directional forecasting. The contribution is
+methodological: a template for separating genuine predictability from autocorrelation
+artifacts, and for pricing the statistical cost of parameter search.
+\end{abstract}
+
+\section{The question}
+A backtest that reports a high return and a high ``accuracy'' invites two questions a careful
+reader must ask: \emph{where does the edge come from}, and \emph{does it survive the search
+that produced it}? We treat the ETH regime problem as a data-analysis exercise built around
+those questions rather than as a strategy pitch. Concretely we ask: (i) are volatility regimes
+predictable out-of-sample, and are they useful for risk control? (ii) are directional regimes
+predictable? and (iii) when a strategy combines them, which component actually drives the
+measured performance, and how much of that performance is real once we account for multiple
+testing?
+
+\section{Data and causal protocol}
+We use Binance ETH/USDT spot, 4-hour bars, 2017-08-17 to 2025-12-12 ($N \approx 18{,}200$
+bars), obtained with a dependency-free downloader (\code{download\_data.py}). Every quantity is
+computed on a single causal pass; there is no look-ahead:
+\begin{itemize}\itemsep2pt
+  \item the HMM is trained on the raw log-volatility feature and \emph{tested} on the lagged
+        feature $\tilde{x}_t=\log \sigma^{\mathrm{GK}}_{t-1}$, so decoding at time $t$ uses only
+        closed bars;
+  \item walk-forward train/test windows never overlap and both models are re-fit every fold;
+  \item a signal formed at \code{close[t]} is executed at \code{open[t+1]}; the entry stop uses
+        $\mathrm{ATR}_{t-1}$; the support/resistance trailing stop uses only closed bars.
+\end{itemize}
+
+\section{Methods}
+
+\subsection{Volatility regime: Gaussian HMM by EM}
+Let $x_t=\log \sigma^{\mathrm{GK}}_t$ be the log Garman--Klass volatility, and let $s_t\in
+\{1,\dots,K\}$ ($K=3$) be a latent regime. The model is
+\begin{equation}
+x_t \mid s_t=k \sim \mathcal{N}(\mu_k,\sigma_k^2),\quad
+A_{ij}=\Pr(s_t=j\mid s_{t-1}=i),\quad \pi_k=\Pr(s_1=k).
+\end{equation}
+Parameters $\theta=(\pi,A,\{\mu_k,\sigma_k\})$ are fit by Baum--Welch (EM). The E-step computes,
+via the forward--backward recursions (evaluated in log-space with \code{logsumexp}),
+\begin{equation}
+\gamma_t(k)=\Pr(s_t=k\mid x_{1:T}),\qquad
+\xi_t(i,j)=\Pr(s_{t-1}=i,s_t=j\mid x_{1:T}),
+\end{equation}
+with forward variable $\alpha_t(k)=p(x_{1:t},s_t=k)$ and backward variable
+$\beta_t(k)=p(x_{t+1:T}\mid s_t=k)$ obeying
+$\alpha_t(k)=\big[\sum_i \alpha_{t-1}(i)A_{ik}\big]\mathcal{N}(x_t;\mu_k,\sigma_k^2)$ and
+$\beta_t(k)=\sum_j A_{kj}\,\mathcal{N}(x_{t+1};\mu_j,\sigma_j^2)\,\beta_{t+1}(j)$.
+The M-step re-estimates
+\begin{equation}
+\pi_k=\gamma_1(k),\quad
+A_{ij}=\frac{\sum_{t=2}^{T}\xi_t(i,j)}{\sum_{t=2}^{T}\gamma_{t-1}(i)},\quad
+\mu_k=\frac{\sum_t \gamma_t(k)\,x_t}{\sum_t \gamma_t(k)},\quad
+\sigma_k^2=\frac{\sum_t \gamma_t(k)\,(x_t-\mu_k)^2}{\sum_t \gamma_t(k)}.
+\end{equation}
+At test time we decode \emph{causally}: only the forward pass is used, so the filtered posterior
+$\Pr(s_t\mid x_{1:t})$ never depends on future bars. States are ordered by $\mu_k$ into
+Low/Med/High volatility.
+
+\subsection{Directional regime: higher-order Markov chain with back-off}
+A hysteresis state machine on a trend/chop composite $c_t=\tfrac12\,\widehat{\mathrm{ADX}}_t+
+\tfrac12\,(1-\widehat{\mathrm{CHOP}}_t)$ produces sticky labels $d_t\in\{\text{bull},\text{bear},
+\text{noise}\}$ (direction set by $+\mathrm{DI}$ vs $-\mathrm{DI}$). An order-$m$ chain estimates
+$\Pr(d_t\mid d_{t-1},\dots,d_{t-m})$ with Laplace smoothing,
+\begin{equation}
+\hat{\Pr}(d_t=j\mid h)=\frac{c(h,j)+\lambda}{\sum_{j'} c(h,j')+\lambda\,S},\qquad S=3,\ \lambda=1,
+\end{equation}
+and \emph{backs off} to the longest suffix of the history $h$ whose count exceeds a threshold,
+down to the unconditional marginal. We deploy $m=3$ and compare against $m=1$ and $m=0$.
+
+\subsection{Walk-forward and the strategy}
+Both models are re-fit on each fold (train window $2000$ bars, step $168$; $\approx$ 90 folds).
+The rule-based strategy trades only Low/Med volatility, goes long if $\Pr(\text{bull})>0.65$ and
+short if $\Pr(\text{bear})>0.60$, sizes by conviction $\times$ a volatility multiplier, and exits
+on an ATR / support--resistance trailing stop, with $0.8$ bp per-side cost.
+
+\subsection{Evaluation metrics}
+Volatility forecasts are scored by MAE, RMSE and the heteroskedasticity-robust QLIKE loss
+$\mathrm{QLIKE}=\mathbb{E}\!\left[\tfrac{\sigma_r^2}{\sigma_p^2}-\ln\tfrac{\sigma_r^2}{\sigma_p^2}-1\right]$.
+Directional forecasts are scored by multiclass log-loss and Brier score against uniform,
+marginal, order-1 and hard-persistence baselines; \emph{balanced accuracy} (mean per-class
+recall) guards against class imbalance, and the accuracy illusion is exposed by a hard
+persistence baseline that matches the model on every one of these metrics. Risk-adjusted
+performance uses the annualized Sharpe ratio with a stationary block bootstrap for confidence
+intervals.
+
+% =====================================================================
+\section{Results}
+
+\subsection{Volatility is predictable, and its regimes are actionable}
+Realized volatility is strongly autocorrelated, so it is easy to forecast: a naive
+random-walk (``persistence'') forecast already attains a tiny error, which is itself the first
+evidence of predictability. The HMM does not compete on point error --- it quantizes volatility
+into three levels, so Table~\ref{tab:vol} shows its point error is deliberately larger. Its
+contribution is \emph{categorical}: it maps predictable volatility onto a few discrete,
+persistent, well-separated regimes.
+
+\begin{table}[h]\centering\small
+\caption{Out-of-sample volatility point-forecast error (realized Garman--Klass vol).}
+\label{tab:vol}
+\begin{tabular}{lrrr}\toprule
+Forecaster & MAE & RMSE & QLIKE \\\midrule
+Persistence (random walk) & \textbf{0.000055} & \textbf{0.000094} & \textbf{0.00007} \\
+EWMA ($\lambda=0.94$) & 0.000549 & 0.000812 & 0.00453 \\
+Rolling mean (30) & 0.000549 & 0.000828 & 0.00479 \\
+HMM regime mean & 0.001964 & 0.003001 & 0.06300 \\
+Unconditional mean & 0.005400 & 0.006542 & 0.28242 \\\bottomrule
+\end{tabular}
+\end{table}
+
+Grouping \emph{forward} realized volatility by the HMM's predicted regime yields a clean,
+monotone ordering (Table~\ref{tab:sep}): High/Low mean-vol ratio $1.63$, rank correlation with
+forward vol $0.52$. The regimes are also \textbf{98.6\% sticky} ($\Pr(\text{regime}_t=
+\text{regime}_{t-1})$ vs.\ $0.33$ by chance), so today's regime is highly informative about
+tomorrow's risk --- precisely what the strategy exploits.
+
+\begin{table}[h]\centering\small
+\caption{Forward realized volatility by predicted regime.}
+\label{tab:sep}
+\begin{tabular}{lrrrr}\toprule
+Regime & $n$ & mean fwd vol & median & 90th pct \\\midrule
+Low  & 5{,}970 & 0.0116 & 0.0114 & 0.0162 \\
+Med  & 5{,}849 & 0.0159 & 0.0161 & 0.0209 \\
+High & 4{,}141 & 0.0190 & 0.0170 & 0.0310 \\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.62\linewidth]{regime_separation.png}
+\caption{Forward realized volatility separates cleanly across the HMM's predicted regimes.}
+\end{figure}
+
+\subsection{Direction is not predictable}
+The directional Markov model, scored with proper metrics (Table~\ref{tab:dir}), does
+\emph{not} beat a first-order chain: the log-loss skill of order-3 over order-1 is $-0.8\%$.
+The much-advertised $\approx\!0.92$ accuracy is matched exactly by a trivial ``next $=$
+current'' rule --- on both raw and balanced accuracy --- because the hysteresis labels are
+extremely sticky. Accuracy here measures autocorrelation, not skill.
+
+\begin{table}[h]\centering\small
+\caption{Directional forecast skill (out-of-sample). Lower log-loss / Brier is better.}
+\label{tab:dir}
+\begin{tabular}{lrrrr}\toprule
+Predictor & Log-loss & Brier & Accuracy & Bal.\ acc. \\\midrule
+Uniform ($1/3$ each) & 1.099 & 0.667 & 0.45 & 0.33 \\
+Marginal (base rates) & 0.857 & 0.546 & 0.49 & 0.34 \\
+Order-1 Markov & \textbf{0.292} & \textbf{0.144} & 0.923 & 0.921 \\
+Order-3 Markov (deployed) & 0.295 & 0.146 & 0.922 & 0.919 \\
+Persistence ``next $=$ current'' & --- & 0.155 & 0.923 & 0.921 \\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The strategy, and how the numbers lie}
+On the original 2020--2025 window the strategy looked like a clear winner (+55\% vs.\
+buy-and-hold $-26\%$). Extended to the full 2017--2025 history, the ranking inverts
+(Table~\ref{tab:strat}): buy-and-hold returns tenfold more and edges the strategy even on
+Sharpe. Three honest caveats follow. (i) \emph{Sample-period selection}: the earlier
+``outperformance'' was an artifact of a window starting near a top; the only robust advantage
+that survives is drawdown ($-19\%$ vs.\ $-81\%$). (ii) \emph{Direction is not the edge}: a
+trivial ``trade the current regime'' rule matches or beats the full model, which nonetheless
+sits at the 100th percentile of 400 trade-frequency-matched random nulls (random mean
+$-19\%$) --- not noise, just not direction. (iii) \emph{The value-add is volatility risk
+management}: skipping High-vol, vol-scaled sizing and the trailing stop are what cut the
+drawdown to a quarter of buy-and-hold's. The strategy Sharpe is positive but wide:
+stationary block bootstrap $0.75$, 95\% CI $[0.11, 1.36]$, $\Pr(\text{Sharpe}>0)=0.99$.
+
+\begin{table}[h]\centering\small
+\caption{Strategy vs.\ baselines, same folds / costs / executor (out-of-sample, 2017--2025).}
+\label{tab:strat}
+\begin{tabular}{lrrrrr}\toprule
+Strategy & Return & CAGR & Sharpe & Max DD & Trades \\\midrule
+Full model (HMM + Markov) & +76.3\% & 7.1\% & 0.75 & \textbf{$-$19.5\%} & 959 \\
+Persistence-momentum & +96.8\% & 8.5\% & 0.80 & $-$21.8\% & 959 \\
+MA crossover (10/50) & +33.2\% & 3.5\% & 0.30 & $-$47.0\% & 656 \\
+\textbf{Buy \& Hold ETH} & \textbf{+1037.3\%} & \textbf{39.3\%} & \textbf{0.82} & $-$81.1\% & 1 \\\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.86\linewidth]{baseline_equity.png}
+\caption{Strategy vs.\ baselines and the random-timing null band (same folds, costs, executor).}
+\end{figure}
+
+\subsection{Does the Sharpe survive multiple testing?}
+The thresholds were tuned after seeing results, so the Sharpe is optimised over a search.
+These tests price that in (models frozen; only thresholds/costs vary) and ask whether the
+Sharpe is distinguishable from zero/luck --- \emph{not} whether it beats buy-and-hold, which it
+does not. (a) \emph{Plateau}: over the $13\times13$ threshold grid the Sharpe stays in
+$[0.68, 0.78]$ (median $0.75$), so little was overfit. (b) \emph{Deflated Sharpe}: correcting
+for $N=169$ trials, their dispersion, and non-normality (skew $+0.58$, kurtosis $37.2$,
+$n=18{,}217$), the expected best-of-$N$ Sharpe under the null is
+\begin{equation}
+\mathrm{SR}_0=\sqrt{\operatorname{Var}(\{\widehat{\mathrm{SR}}_i\})}\left[(1-\gamma)\,
+\Phi^{-1}\!\Big(1-\tfrac1N\Big)+\gamma\,\Phi^{-1}\!\Big(1-\tfrac1{N e}\Big)\right],\quad
+\gamma\approx0.5772,
+\end{equation}
+giving $\mathrm{PSR}(0)=0.985$ and $\mathrm{DSR}=\mathrm{PSR}(\mathrm{SR}_0)=\mathbf{0.975}$.
+(c) \emph{Nested walk-forward}: re-selecting thresholds only on past data and testing on unseen
+bars costs $\mathbf{-0.007}$ Sharpe (deployed $0.887\to$ nested $0.880\to$ oracle $0.929$,
+12{,}145 held-out bars). (d) \emph{Data-snooping}: White's Reality Check $p=0.011$, Hansen's SPA
+$p=0.009$; cost breakeven $\approx 23.8$ bps/side.
+
+\begin{figure}[h]\centering
+\includegraphics[width=0.48\linewidth]{threshold_heatmap.png}\hfill
+\includegraphics[width=0.48\linewidth]{deflated_sharpe.png}
+\caption{Left: Sharpe over the threshold grid (a plateau). Right: deployed Sharpe vs.\ the
+expected maximum of 169 zero-skill trials.}
+\end{figure}
+
+\section{Limitations}
+The study is one asset over one macro history: external validity across assets and regimes is
+untested (a natural next step). The parameter grid used for the Deflated Sharpe Ratio contains
+highly correlated trials, so the effective number of independent trials is below the nominal
+count; because the performance surface is a broad plateau this does not change the conclusion,
+but it should be read as such. Finally, the Sharpe and its bootstrap are computed over the full
+out-of-sample equity series, which includes leading flat (pre-trade) bars --- a deliberately
+consistent convention across all reported figures.
+
+\section{Conclusion}
+Treating the backtest as a data-analysis problem rather than a performance claim yields a
+sharper result than either a raw return figure or a raw accuracy figure would suggest:
+volatility regimes carry genuine, persistent, actionable information, while directional regimes
+do not, and a strategy that appears to exploit direction is in fact exploiting volatility-based
+risk control. The apparatus here --- proper scoring rules, matched baselines, permutation and
+bootstrap nulls, and multiple-testing corrections --- is a reusable template for telling real
+predictability apart from autocorrelation.
+
+\begin{thebibliography}{9}
+\small
+\bibitem{gk} Garman, M.\ and Klass, M.\ (1980). On the estimation of security price volatilities
+from historical data. \emph{Journal of Business} 53(1).
+\bibitem{rabiner} Rabiner, L.\ (1989). A tutorial on hidden Markov models and selected
+applications in speech recognition. \emph{Proc.\ IEEE} 77(2).
+\bibitem{patton} Patton, A.\ (2011). Volatility forecast comparison using imperfect volatility
+proxies. \emph{Journal of Econometrics} 160(1).
+\bibitem{bailey} Bailey, D.\ and L\'opez de Prado, M.\ (2014). The Deflated Sharpe Ratio.
+\emph{Journal of Portfolio Management} 40(5).
+\bibitem{white} White, H.\ (2000). A reality check for data snooping. \emph{Econometrica} 68(5).
+\bibitem{hansen} Hansen, P.\ R.\ (2005). A test for superior predictive ability.
+\emph{Journal of Business \& Economic Statistics} 23(4).
+\bibitem{politis} Politis, D.\ and Romano, J.\ (1994). The stationary bootstrap.
+\emph{Journal of the American Statistical Association} 89(428).
+\end{thebibliography}
+
+\end{document}

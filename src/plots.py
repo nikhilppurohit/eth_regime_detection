@@ -7,7 +7,7 @@ import pandas as pd
 import matplotlib
 matplotlib.use('Agg')  # headless / file output
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
+from matplotlib.patches import Patch, Rectangle
 
 REGIME_COLORS = {'bull': '#3fb950', 'bear': '#ff6b6b',
                  'noise': '#8b949e', 'ranging': '#58a6ff'}
@@ -137,6 +137,134 @@ def plot_sharpe_bootstrap(sharpe_dist, point, ci_low, ci_high, out_path):
     ax.set_ylabel('Frequency')
     ax.set_title(f'Stationary-bootstrap Sharpe: 95% CI [{ci_low:.2f}, {ci_high:.2f}]')
     ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+# ── Volatility-predictability figures ────────────────────────────────────────
+def plot_vol_forecast_skill(skill_df, out_path):
+    """Grouped bars of MAE/RMSE (left) and QLIKE (right) by vol forecaster (lower = better)."""
+    fig, axes = plt.subplots(1, 2, figsize=(12, 4.4))
+    names = list(skill_df.index)
+    colors = ['#1f6feb' if n == 'HMM regime' else '#8b949e' for n in names]
+    # Left: MAE and RMSE side by side.
+    x = np.arange(len(names)); w = 0.38
+    axes[0].bar(x - w/2, skill_df['mae'], w, color=colors, label='MAE')
+    axes[0].bar(x + w/2, skill_df['rmse'], w, color=colors, alpha=0.55, label='RMSE')
+    axes[0].set_xticks(x); axes[0].set_xticklabels(names, rotation=30, ha='right', fontsize=8)
+    axes[0].set_title('Point-forecast error (MAE / RMSE)'); axes[0].grid(axis='y', alpha=0.3)
+    axes[0].legend(fontsize=8)
+    # Right: QLIKE.
+    axes[1].bar(x, skill_df['qlike'], color=colors)
+    axes[1].set_xticks(x); axes[1].set_xticklabels(names, rotation=30, ha='right', fontsize=8)
+    axes[1].set_title('QLIKE (robust volatility loss)'); axes[1].grid(axis='y', alpha=0.3)
+    for i, v in enumerate(skill_df['qlike']):
+        axes[1].text(i, v, f'{v:.3f}', ha='center', va='bottom', fontsize=7)
+    fig.suptitle('Volatility forecast skill vs baselines (lower is better)')
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+def plot_regime_separation(table, out_path):
+    """Mean / median / p90 forward realized vol by predicted vol regime (Low/Med/High)."""
+    order = [r for r in ['Low', 'Med', 'High'] if r in table.index]
+    t = table.loc[order]
+    x = np.arange(len(order)); w = 0.27
+    fig, ax = plt.subplots(figsize=(7.5, 5))
+    ax.bar(x - w, t['mean_fwd_vol'], w, color='#1f6feb', label='mean')
+    ax.bar(x, t['median_fwd_vol'], w, color='#3fb950', label='median')
+    ax.bar(x + w, t['p90_fwd_vol'], w, color='#ff6b6b', label='90th pct')
+    ax.set_xticks(x); ax.set_xticklabels(order)
+    ax.set_xlabel('Predicted volatility regime'); ax.set_ylabel('Forward realized vol')
+    ax.set_title('Regime separation: forward realized volatility by predicted regime')
+    ax.legend(fontsize=8); ax.grid(axis='y', alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+# ── Phase 3 selection-bias / robustness figures ──────────────────────────────
+def plot_threshold_heatmap(summary_df, out_path, metric='sharpe',
+                           deployed=(0.65, 0.60)):
+    """Heatmap of `metric` over the (long, short) threshold grid; deployed cell outlined."""
+    piv = summary_df.pivot(index='short_threshold', columns='long_threshold',
+                           values=metric)
+    longs = list(piv.columns); shorts = list(piv.index)
+    fig, ax = plt.subplots(figsize=(9, 7))
+    im = ax.imshow(piv.values, origin='lower', aspect='auto', cmap='viridis')
+    ax.set_xticks(range(len(longs))); ax.set_xticklabels([f'{v:.3g}' for v in longs],
+                                                         rotation=45, ha='right', fontsize=7)
+    ax.set_yticks(range(len(shorts))); ax.set_yticklabels([f'{v:.3g}' for v in shorts], fontsize=7)
+    ax.set_xlabel('long_threshold'); ax.set_ylabel('short_threshold')
+    ax.set_title(f'Strategy {metric} over threshold grid (frozen models)')
+    fig.colorbar(im, ax=ax, label=metric)
+    # Outline + star the deployed config, if present on the grid.
+    dl, ds = deployed
+    if dl in longs and ds in shorts:
+        xi, yi = longs.index(dl), shorts.index(ds)
+        ax.add_patch(Rectangle((xi - 0.5, yi - 0.5), 1, 1, fill=False,
+                               edgecolor='white', lw=2))
+        ax.scatter([xi], [yi], marker='*', s=90, c='white', edgecolor='black',
+                   label=f'deployed ({dl}, {ds})', zorder=4)
+        ax.legend(loc='upper left', fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+def plot_cost_sweep(cost_df, breakeven, deployed_cost, out_path):
+    """Total return and Sharpe vs per-side transaction cost, with breakeven marked."""
+    c = cost_df['cost_per_side'].to_numpy() * 1e4   # basis points
+    fig, ax1 = plt.subplots(figsize=(9, 5))
+    ax1.plot(c, cost_df['total_return_pct'], color='#1f6feb', marker='o', ms=3,
+             label='Total return (%)')
+    ax1.axhline(0, color='#c93c3c', lw=0.8, ls='--')
+    ax1.set_xlabel('Transaction cost per side (bps)')
+    ax1.set_ylabel('Total return (%)', color='#1f6feb')
+    ax2 = ax1.twinx()
+    ax2.plot(c, cost_df['sharpe'], color='#bf8700', marker='s', ms=3, label='Sharpe')
+    ax2.set_ylabel('Sharpe', color='#bf8700')
+    if breakeven == breakeven:   # not NaN
+        ax1.axvline(breakeven * 1e4, color='#8b949e', lw=1.2, ls=':',
+                    label=f'breakeven ≈ {breakeven*1e4:.1f} bps')
+    ax1.axvline(deployed_cost * 1e4, color='#3fb950', lw=1.2,
+                label=f'deployed = {deployed_cost*1e4:.1f} bps')
+    lines = ax1.get_lines() + ax2.get_lines()
+    ax1.legend(lines, [l.get_label() for l in lines], loc='upper right', fontsize=8)
+    ax1.set_title('Cost sensitivity (deployed thresholds)')
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+def plot_deflated_sharpe(sr_trials, sr_hat, sr0, out_path):
+    """Histogram of per-bar trial Sharpes with the deployed SR and deflation benchmark SR0."""
+    fig, ax = plt.subplots(figsize=(8, 4.5))
+    ax.hist(sr_trials, bins=40, color='#8b949e', alpha=0.7, label='Trial Sharpes (grid)')
+    ax.axvline(sr_hat, color='#1f6feb', lw=1.8, label=f'Deployed SR = {sr_hat:.3f}')
+    ax.axvline(sr0, color='#c93c3c', lw=1.6, ls='--',
+               label=f'Deflation benchmark SR₀ = {sr0:.3f}')
+    ax.set_xlabel('Per-bar Sharpe'); ax.set_ylabel('Number of grid configs')
+    ax.set_title('Deflated Sharpe: deployed SR vs. expected max under the null')
+    ax.legend(fontsize=8)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches='tight')
+    plt.close(fig)
+
+
+def plot_nested_equity(dates, deployed_eq, nested_eq, out_path):
+    """Deployed (in-sample thresholds) vs nested (re-selected) OOS equity over the test region."""
+    fig, ax = plt.subplots(figsize=(12, 5.5))
+    ax.plot(dates, deployed_eq, color='#1f6feb', lw=1.4,
+            label='Deployed thresholds (in-sample)')
+    ax.plot(dates, nested_eq, color='#a371f7', lw=1.4,
+            label='Nested walk-forward (re-selected)')
+    ax.axhline(deployed_eq[0], color='#999', lw=0.7, ls=':')
+    ax.set_ylabel('Equity ($)'); ax.set_xlabel('Date')
+    ax.set_title('Selection-bias cost: deployed vs. nested walk-forward (same test bars)')
+    ax.legend(loc='upper left', fontsize=8)
     fig.tight_layout()
     fig.savefig(out_path, dpi=130, bbox_inches='tight')
     plt.close(fig)

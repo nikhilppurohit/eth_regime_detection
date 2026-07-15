@@ -3,17 +3,17 @@
   "block_mean_len": 10,
   "n_boot": 2000,
   "confidence": 0.95,
-  "n_returns": 10956,
+  "n_returns": 18217,
   "sharpe": {
-    "point": 0.8985,
-    "ci_low": 0.0823,
-    "ci_high": 1.7211,
-    "p_gt_0": 0.9835
+    "point": 0.7526,
+    "ci_low": 0.1048,
+    "ci_high": 1.3567,
+    "p_gt_0": 0.992
   },
   "cagr_pct": {
-    "point": 9.222,
-    "ci_low": 0.3252,
-    "ci_high": 19.3227,
-    "p_gt_0": 0.9785
+    "point": 7.0568,
+    "ci_low": 0.5479,
+    "ci_high": 13.4884,
+    "p_gt_0": 0.985
   }
 }

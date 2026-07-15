@@ -1,0 +1,43 @@
+{
+  "scheme": "expanding-validation, threshold-only selection",
+  "n_configs": 169,
+  "val_frac": 0.3333,
+  "step_bars": 168,
+  "test_bars": 12145,
+  "deployed_config": [
+    0.65,
+    0.6
+  ],
+  "deployed": {
+    "sharpe": 0.8869,
+    "total_return_pct": 72.14,
+    "cagr_pct": 10.29,
+    "max_drawdown_pct": -19.47
+  },
+  "nested": {
+    "sharpe": 0.88,
+    "total_return_pct": 73.6,
+    "cagr_pct": 10.46,
+    "max_drawdown_pct": -20.37
+  },
+  "oracle_config": [
+    0.8,
+    0.5
+  ],
+  "oracle": {
+    "sharpe": 0.9286,
+    "total_return_pct": 76.94,
+    "cagr_pct": 10.84,
+    "max_drawdown_pct": -19.29
+  },
+  "selection_counts": {
+    "0.575/0.5": 40,
+    "0.7/0.675": 14,
+    "0.6/0.5": 8,
+    "0.8/0.5": 5,
+    "0.7/0.6": 4,
+    "0.7/0.5": 1,
+    "0.6/0.6": 1
+  },
+  "n_reselections": 73
+}

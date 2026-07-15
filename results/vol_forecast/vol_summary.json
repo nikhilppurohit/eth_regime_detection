@@ -1,0 +1,21 @@
+{
+  "n_bars": 18218,
+  "oos_bars": 15960,
+  "hmm_qlike": 0.063004,
+  "hmm_qlike_skill_vs_persistence": -892.9838,
+  "best_qlike_model": "persistence",
+  "regime_separation": {
+    "high_low_ratio": 1.632,
+    "rank_corr_fwd_vol": 0.5168,
+    "monotone": true
+  },
+  "regime_stickiness": {
+    "overall": 0.9863,
+    "per_rank": {
+      "Low": 0.9894,
+      "Med": 0.9838,
+      "High": 0.9855
+    },
+    "baseline_random": 0.3333
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "sr_hat": 0.016081,
+  "n_trials": 169,
+  "sr_trials_std": 0.000573,
+  "sr0_benchmark": 0.001554,
+  "psr_vs_0": 0.985298,
+  "dsr": 0.97544,
+  "n_returns": 18217,
+  "skew": 0.580016,
+  "kurt": 37.249028,
+  "sharpe_annualized": 0.7526
+}

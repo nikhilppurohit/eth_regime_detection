@@ -1,0 +1,33 @@
+{
+  "deployed_config": [
+    0.65,
+    0.6
+  ],
+  "raw_sharpe_annualized": 0.7526,
+  "deflated_sharpe": {
+    "psr_vs_0": 0.985298,
+    "dsr": 0.97544,
+    "sr0_benchmark": 0.001554,
+    "n_trials": 169
+  },
+  "cost": {
+    "breakeven_per_side": 0.002382,
+    "breakeven_bps": 23.82,
+    "deployed_bps": 0.8
+  },
+  "nested_walkforward": {
+    "deployed_sharpe": 0.8869,
+    "nested_sharpe": 0.88,
+    "oracle_sharpe": 0.9286,
+    "deployed_return_pct": 72.14,
+    "nested_return_pct": 73.6
+  },
+  "data_snooping": {
+    "reality_check_pvalue": 0.0105,
+    "spa_pvalue": 0.0095,
+    "best_config": [
+      0.8,
+      0.5
+    ]
+  }
+}
