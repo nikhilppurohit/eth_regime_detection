@@ -1,11 +1,12 @@
-"""Performance metrics and buy-and-hold benchmark. Corresponds to cell 12.
+"""Performance metrics and buy-and-hold benchmark.
 
 NOTE on `markov_accuracy`: the directional labels are highly persistent (sticky
 hysteresis states), so raw next-state accuracy is inflated by autocorrelation — a
 trivial "next = current" predictor scores similarly high. This metric is retained
 for parity with the original notebook but is NOT a valid measure of predictive
-skill. Phase 2 replaces it with persistence-relative skill metrics (log-loss,
-Brier score, balanced accuracy). See plans/start-phase-1...md.
+skill. It is retained only so the headline table can show the illusion alongside
+the honest numbers; `src/skill.py` and `run_evaluation.py` supersede it with
+persistence-relative metrics (log-loss, Brier score, balanced accuracy).
 """
 
 import numpy as np

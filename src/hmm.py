@@ -1,9 +1,8 @@
 """From-scratch 3-state Gaussian HMM trained by EM (Baum-Welch).
 
-Ported verbatim from backtest_3.ipynb cell 7. Deliberately hand-coded (no
-hmmlearn) to demonstrate the forward-backward / EM mechanics. `predict_causal`
-uses a forward pass only — no backward smoothing — so it is lookahead-free at
-test time.
+Deliberately hand-coded (no hmmlearn) to demonstrate the forward-backward / EM
+mechanics. `predict_causal` uses a forward pass only — no backward smoothing — so
+it is lookahead-free at test time.
 """
 
 import numpy as np
@@ -36,13 +35,24 @@ class GaussianHMM:
                                               scale=max(float(sigma[k,d]), 1e-8))
         return lp
 
-    def _forward_backward(self, log_p, pi, A):
+    @staticmethod
+    def _log_forward(log_p, pi, A):
+        """Log-domain forward recursion. Returns (log_alpha, log_A).
+
+        log_alpha[t, k] = log p(x_1:t, s_t = k). Shared by EM, causal decoding and
+        scoring so all three use exactly the same recursion.
+        """
         n, K = log_p.shape
         logA = np.log(np.clip(A, 1e-300, 1.0))
         la = np.empty((n, K))
         la[0] = np.log(np.clip(pi, 1e-300, 1.0)) + log_p[0]
         for t in range(1, n):
             la[t] = logsumexp(la[t-1,:,None] + logA, axis=0) + log_p[t]
+        return la, logA
+
+    def _forward_backward(self, log_p, pi, A):
+        n, K = log_p.shape
+        la, logA = self._log_forward(log_p, pi, A)
         ll = float(logsumexp(la[-1]))
         lb = np.zeros((n, K))
         for t in range(n-2, -1, -1):
@@ -82,29 +92,20 @@ class GaussianHMM:
         self.log_likelihood_ = ll
         return self
 
-    def predict_causal(self, X):
-        """Forward pass only — no backward smoothing, no lookahead."""
+    def _fitted_forward(self, X):
+        """Run the forward recursion under the fitted parameters."""
         X = np.asarray(X, dtype=float)
         if X.ndim == 1: X = X[:,np.newaxis]
         log_p = self._log_emission(X, self.means_, self.scales_)
-        n, K = log_p.shape
-        logA = np.log(np.clip(self.transmat_, 1e-300, 1.0))
-        la = np.empty((n, K))
-        la[0] = np.log(np.clip(self.pi_, 1e-300, 1.0)) + log_p[0]
-        for t in range(1, n):
-            la[t] = logsumexp(la[t-1,:,None] + logA, axis=0) + log_p[t]
-        la -= logsumexp(la, axis=1, keepdims=True)
+        la, _ = self._log_forward(log_p, self.pi_, self.transmat_)
+        return la
+
+    def predict_causal(self, X):
+        """Forward pass only — no backward smoothing, no lookahead."""
+        la = self._fitted_forward(X)
+        la = la - logsumexp(la, axis=1, keepdims=True)
         return np.argmax(la, axis=1)
 
     def score(self, X):
         """Total log-likelihood (for fold diagnostics)."""
-        X = np.asarray(X, dtype=float)
-        if X.ndim == 1: X = X[:,np.newaxis]
-        log_p = self._log_emission(X, self.means_, self.scales_)
-        n, K = log_p.shape
-        logA = np.log(np.clip(self.transmat_, 1e-300, 1.0))
-        la = np.empty((n, K))
-        la[0] = np.log(np.clip(self.pi_, 1e-300, 1.0)) + log_p[0]
-        for t in range(1, n):
-            la[t] = logsumexp(la[t-1,:,None] + logA, axis=0) + log_p[t]
-        return float(logsumexp(la[-1]))
+        return float(logsumexp(self._fitted_forward(X)[-1]))

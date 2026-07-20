@@ -1,6 +1,6 @@
 """ETH/USDT regime-detection strategy — modular pipeline.
 
-Each module corresponds to one stage of the original `legacy/backtest_3.ipynb`:
+Each module implements one stage of the pipeline:
     data        -> load OHLCV
     features    -> Garman-Klass vol, ADX, Choppiness, ATR, hysteresis direction labels
     hmm         -> from-scratch 3-state Gaussian HMM (EM)

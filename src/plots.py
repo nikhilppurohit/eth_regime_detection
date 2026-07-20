@@ -1,5 +1,7 @@
-"""Matplotlib figures for the report. Ports the two key plotly charts from
-backtest_3.ipynb cells 13-14 to static PNGs suitable for embedding in the paper.
+"""Matplotlib figures for the README and the LaTeX report.
+
+Every figure is written as a static PNG suitable for embedding; the drivers in the
+repository root call these, so no plot is produced by hand.
 """
 
 import numpy as np

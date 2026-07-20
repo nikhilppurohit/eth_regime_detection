@@ -1,4 +1,4 @@
-"""Signal generation. Corresponds to backtest_3.ipynb cell 10.
+"""Signal generation.
 
 Converts the OOS Markov probabilities and vol regime into long/short/flat signals
 with probability- and volatility-scaled position sizes. The high-vol regime

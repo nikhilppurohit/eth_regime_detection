@@ -1,8 +1,8 @@
 """Feature engineering: volatility, ATR, ADX, Choppiness, and the causal
 hysteresis state machine that produces directional regime labels.
 
-Ports backtest_3.ipynb cells 3-6 verbatim. All indicators are computed with a
-single causal forward pass (no future data). The returned `Features` bundle is
+All indicators are computed with a single causal forward pass (no future
+data). The returned `Features` bundle is
 consumed by the walk-forward engine and the backtester.
 """
 

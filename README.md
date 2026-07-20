@@ -25,9 +25,8 @@ that way because of autocorrelation?*
 
 **For reviewers:** read the four findings below; skim
 [`report/report.tex`](report/report.tex) (or the compiled PDF) for the mathematics; run
-`python main.py` to reproduce every table and figure end-to-end. A full timeline, all
-derivations, and design decisions are in [`PROJECT_JOURNAL.md`](PROJECT_JOURNAL.md).
-Licensed MIT.
+`python main.py` to reproduce every table and figure end-to-end. The full mathematical
+derivation is in [`regime_switching_math.md`](regime_switching_math.md). Licensed MIT.
 
 ## How to run
 
@@ -110,7 +109,12 @@ The directional Markov model scored with proper probabilistic metrics against ba
 | Marginal (base rates) | 0.857 | 0.546 | 0.49 | 0.34 |
 | **Order-1 Markov** | **0.292** | **0.144** | 0.923 | 0.921 |
 | Order-3 Markov (deployed) | 0.295 | 0.146 | 0.922 | 0.919 |
-| Persistence "next = current" | *n/a* | 0.155 | 0.923 | 0.921 |
+| Persistence "next = current" | 2.670 † | 0.155 | 0.923 | 0.921 |
+
+† Persistence emits a hard one-hot forecast, so every miss costs `−log(ε)` with the clipping
+floor `ε = 1e-15` (`src/skill.py`). Its log-loss is therefore an artifact of `ε`, not a
+meaningful comparison — it is reported for completeness but should be read via the Brier score
+and the accuracy columns, which are well-defined for hard forecasts.
 
 The deployed 3rd-order chain does **not** beat a 1st-order chain (log-loss skill vs order-1:
 **−0.8%**) — the extra history adds nothing. And the celebrated `accuracy ≈ 0.92` is matched
@@ -140,8 +144,9 @@ Three ways the numbers lie, all reported transparently:
    (−19% vs −81%).
 2. **The direction model isn't the edge.** A trivial "trade the current regime"
    (persistence-momentum) matches or beats the full model. What the strategy *does* beat is
-   randomness — its return sits at the **100th percentile** of 400 trade-frequency-matched
-   random-timing nulls (random mean −19%) — so it isn't noise; it just isn't *direction*.
+   randomness — its return sits at the **99.8th percentile** of 400 trade-frequency-matched
+   random-timing nulls (random mean −19%; its Sharpe is at the 100th) — so it isn't noise; it
+   just isn't *direction*.
 3. **The genuine value-add is volatility-regime risk management** (Finding 1): skipping
    High-vol, vol-scaled sizing, and the trailing stop — which is what cuts the drawdown to a
    quarter of buy-and-hold's.
@@ -213,7 +218,6 @@ results/             # strategy + vol_forecast/ + phase2/ + phase3/ tables & fig
 report/              # concise LaTeX research note (Overleaf-ready) + figures/
 historical_data/     # ETH/USDT OHLCV (4h committed; refetch via download_data.py)
 regime_switching_math.md   # full mathematical derivation
-legacy/              # exploratory notebooks that led to the final design
 ```
 
 ## Causal / anti-lookahead guarantees

@@ -1,4 +1,4 @@
-"""Bar-by-bar causal backtester. Corresponds to backtest_3.ipynb cell 11.
+"""Bar-by-bar causal backtester.
 
 Strict per-bar ordering for t in [1, N):
   A. Pending exit  at open[t]  (set at close[t-1])

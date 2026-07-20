@@ -1,6 +1,6 @@
 # Mathematics of the Higher-Order Markov Chain Regime Model
 
-*As implemented in `backtest_3.ipynb` — ETH Markov-HMM Regime Trading Strategy v3*
+*As implemented in `src/` — ETH Markov-HMM regime model*
 
 ---
 

@@ -1,4 +1,4 @@
-"""Causal walk-forward engine. Corresponds to backtest_3.ipynb cell 9.
+"""Causal walk-forward engine.
 
 For each non-overlapping fold it re-fits both models from scratch:
   - HMM trains on feat_raw[ts:te]   and tests on feat_shifted[te:xe]

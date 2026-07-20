@@ -188,8 +188,16 @@ Uniform ($1/3$ each) & 1.099 & 0.667 & 0.45 & 0.33 \\
 Marginal (base rates) & 0.857 & 0.546 & 0.49 & 0.34 \\
 Order-1 Markov & \textbf{0.292} & \textbf{0.144} & 0.923 & 0.921 \\
 Order-3 Markov (deployed) & 0.295 & 0.146 & 0.922 & 0.919 \\
-Persistence ``next $=$ current'' & --- & 0.155 & 0.923 & 0.921 \\\bottomrule
+Persistence ``next $=$ current'' & 2.670$^{\dagger}$ & 0.155 & 0.923 & 0.921 \\\bottomrule
 \end{tabular}
+
+\vspace{2pt}
+\begin{minipage}{0.92\linewidth}\footnotesize
+$^{\dagger}$ Persistence emits a hard one-hot forecast, so every miss is charged
+$-\log\varepsilon$ with the clipping floor $\varepsilon=10^{-15}$. Its log-loss is an artifact
+of $\varepsilon$ rather than a meaningful comparison; for hard forecasts the Brier score and
+accuracy columns are the well-defined ones.
+\end{minipage}
 \end{table}
 
 \subsection{The strategy, and how the numbers lie}
@@ -200,8 +208,8 @@ Sharpe. Three honest caveats follow. (i) \emph{Sample-period selection}: the ear
 ``outperformance'' was an artifact of a window starting near a top; the only robust advantage
 that survives is drawdown ($-19\%$ vs.\ $-81\%$). (ii) \emph{Direction is not the edge}: a
 trivial ``trade the current regime'' rule matches or beats the full model, which nonetheless
-sits at the 100th percentile of 400 trade-frequency-matched random nulls (random mean
-$-19\%$) --- not noise, just not direction. (iii) \emph{The value-add is volatility risk
+sits at the 99.8th percentile by return (100th by Sharpe) of 400 trade-frequency-matched
+random nulls (random mean $-19\%$) --- not noise, just not direction. (iii) \emph{The value-add is volatility risk
 management}: skipping High-vol, vol-scaled sizing and the trailing stop are what cut the
 drawdown to a quarter of buy-and-hold's. The strategy Sharpe is positive but wide:
 stationary block bootstrap $0.75$, 95\% CI $[0.11, 1.36]$, $\Pr(\text{Sharpe}>0)=0.99$.

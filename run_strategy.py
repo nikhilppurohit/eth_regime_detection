@@ -1,7 +1,7 @@
 """End-to-end driver for the ETH regime-detection strategy.
 
-Reproduces the canonical `legacy/backtest_3.ipynb` result from the modular `src/`
-pipeline and writes artifacts to `results/`.
+Runs the full causal pipeline (features -> walk-forward -> signals -> backtest)
+from the modular `src/` package and writes artifacts to `results/`.
 
 Usage:
     python run_strategy.py

@@ -1,8 +1,10 @@
 """Single source of truth for all strategy/model hyperparameters.
 
-Lifted verbatim from the canonical `legacy/backtest_3.ipynb` (cell 1). Phase 1 is a
-behavior-preserving refactor, so these values must not change — any tuning happens in
-later phases under nested walk-forward (see plans/start-phase-1...md, "Out of scope").
+These values are frozen: the model structure and features are held fixed across the
+whole study so that later analyses vary only one thing at a time. The threshold and
+cost sensitivity work in `run_robustness.py` sweeps `long_threshold`, `short_threshold`
+and the cost terms without touching anything else, and re-selects thresholds honestly
+under a nested walk-forward.
 """
 
 CFG = {

@@ -1,7 +1,7 @@
 """Higher-order Markov chain on discrete regime labels, with backoff smoothing.
 
-Ported verbatim from backtest_3.ipynb cell 8. Trains transition tables for every
-order 1..order plus an unconditional marginal; at inference it backs off from the
+Trains transition tables for every order 1..order plus an unconditional
+marginal; at inference it backs off from the
 longest matching history suffix to shorter orders when data is sparse. Laplace
 smoothing prevents zero probabilities. Warmup labels (-1) are excluded from counts.
 """

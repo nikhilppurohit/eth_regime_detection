@@ -14,12 +14,12 @@ venv/
 # output-stripped subset later: jupyter nbconvert --clear-output legacy/<nb>.ipynb
 legacy/
 
-# Large raw OHLCV CSVs — regenerate with download_data.py.
-# Keep only the bars the strategy actually uses (4h canonical, plus 1h/1d).
-historical_data/ETHUSDT_1m_*.csv
-historical_data/ETHUSDT_5m_*.csv
-historical_data/ETHUSDT_15m_*.csv
-historical_data/ETHUSDT_30m_*.csv
+# Raw OHLCV CSVs — regenerate any of these with download_data.py. Only the two 4h
+# files the study actually reads are published: the full 2017-2025 history used by
+# config.py, and the 2020-2025 window that reproduces the original 5-year result.
+historical_data/*.csv
+!historical_data/ETHUSDT_4h_2017-08-17_to_2025-12-12.csv
+!historical_data/ETHUSDT_4h_2020-12-12_to_2025-12-12.csv
 historical_data/2022-2025/
 
 # Internal working notes — kept locally, excluded from the published repo.
